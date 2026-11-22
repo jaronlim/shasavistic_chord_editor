@@ -1,7 +1,7 @@
 import { MAX_DIMENSION } from './utils.js';
 import { projectSettings, settings, takeLegacyProjectSettings } from './settings.js'
 import { build1dAscentSymbol } from './defs.js';
-import { drawChord, drawSection, getChordX, rawToSvgCoords, reloadViewport, svgYToFreq, viewport, viewportContainer } from './renderer.js';
+import { drawChord, drawSection, freqToSvgY, getChordX, rawToSvgCoords, reloadViewport, svgYToFreq, viewport, viewportContainer } from './renderer.js';
 import { activeProject, Section, Chord, Pitch, Project, KeyArea, IntervalBar } from './chord.js';
 import { syncInputs } from './settings-ui.js';
 import { setVolume, soundChord } from './sound.js';
@@ -25,7 +25,7 @@ export function handleMouseMove(offsetX, offsetY) {
     const coords = rawToSvgCoords(offsetX, offsetY);
     hoverInfo = getInfoAtPosition(coords.x, coords.y);
 
-    refreshPreview(coords.x, coords.y, hoverInfo);
+    refreshHoverPreview();
 }
 
 export function handleMouseClick(offsetX=undefined, offsetY=undefined) {
@@ -33,6 +33,14 @@ export function handleMouseClick(offsetX=undefined, offsetY=undefined) {
     const info = offsetX === undefined || offsetY === undefined ? hoverInfo : getInfoAtPosition(coords.x, coords.y)
 
     refreshPreview(coords.x, coords.y, info);
+
+    if (getInputtableYDelta(info) > settings.nullInputDistance) {
+        clearPreview();
+        const chord = info?.chord ?? new Chord(info?.nearestRulerLine?.monzo);
+        if (chord.pitches.length > 0) soundChord(chord, true, info?.section);
+        return;
+    }
+
     switch(inputSelections.inputMode) {
         case 'interval':
             const chord = inputInterval(info);
@@ -43,6 +51,34 @@ export function handleMouseClick(offsetX=undefined, offsetY=undefined) {
             if (info.chord) soundChord(info.chord);
             break;
     }
+}
+
+/**
+ * Get the vertical distance from the click to the object that would receive input.
+ * @param {{x:number,y:number,section:Section|null,chord:Chord|null,newChord:boolean,nearestPitchMonzo:Array<number>|undefined,pitch:Pitch|null,nearestRulerLine:{monzo:Array<number>|undefined,octaveDistance:number|undefined}|undefined}} info
+ */
+function getInputtableYDelta(info) {
+    if (!info || !info.section) return Infinity;
+
+    if (info.chord && info.pitch) {
+        return Math.abs(info.y - freqToSvgY(info.pitch.getFrequency({section: info.section})));
+    }
+
+    return (info.nearestRulerLine?.octaveDistance ?? Infinity) * settings.octaveScale;
+}
+
+/**
+ * Refresh the preview at the last hovered position when it can receive input.
+ */
+function refreshHoverPreview() {
+    if (!hoverInfo) return;
+
+    if (getInputtableYDelta(hoverInfo) > settings.nullInputDistance) {
+        clearPreview();
+        return;
+    }
+
+    refreshPreview(hoverInfo.x, hoverInfo.y, hoverInfo);
 }
 
 /**
@@ -93,24 +129,24 @@ export function handleKeyPress(key) {
     for (let i = 0; i < hotkeys.selectDimension.length; i++) {
         if (key === hotkeys.selectDimension[i]) {
             setSelectedDim(i);
-            if (hoverInfo) refreshPreview(hoverInfo.x, hoverInfo.y);
+            refreshHoverPreview();
             return;
         }
     }
 
     if (key === hotkeys.selectAscent) {
         setSelectedDir(1);
-        if (hoverInfo) refreshPreview(hoverInfo.x, hoverInfo.y);
+        refreshHoverPreview();
     }
 
     if (key === hotkeys.selectDescent) {
         setSelectedDir(-1);
-        if (hoverInfo) refreshPreview(hoverInfo.x, hoverInfo.y);
+        refreshHoverPreview();
     }
 
     if (key === hotkeys.switchDirection) {
         setSelectedDir(inputSelections.dir * -1);
-        if (hoverInfo) refreshPreview(hoverInfo.x, hoverInfo.y);
+        refreshHoverPreview();
     }
 
     if (key === hotkeys.selectPitchEditor) {
@@ -247,6 +283,18 @@ function getInfoAtPosition(svgX, svgY) {
 }
 
 /**
+ * Remove any preview pitches and intervals currently drawn.
+ */
+function clearPreview() {
+    if (previewChord) {
+        previewChord.rejectPreviewElements();
+        drawChord(previewChord);
+        previewChord = null;
+        previewNewChord = null;
+    }
+}
+
+/**
  * Delete preview pitches and intervals and set new ones (if applicable).
  * @param {number} svgX
  * @param {number} svgY
@@ -254,11 +302,7 @@ function getInfoAtPosition(svgX, svgY) {
  */
 export function refreshPreview(svgX=undefined, svgY=undefined, knownInfo=undefined) {
     const info = knownInfo ? knownInfo : getInfoAtPosition(svgX, svgY);
-    if (previewChord) {
-        previewChord.rejectPreviewElements();
-        drawChord(previewChord);
-        previewChord = null;
-    }
+    clearPreview();
     
     if (info.chord) {
         previewChord = info.chord;

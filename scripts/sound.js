@@ -13,15 +13,16 @@ export function setVolume(v) {
 /**
  * @param {Chord} chord 
  * @param {boolean} stopCurrent 
+ * @param {object|undefined} knownSection 
  */
-export function soundChord(chord, stopCurrent=true) {
+export function soundChord(chord, stopCurrent=true, knownSection=undefined) {
     if (stopCurrent) {
         synth.releaseAll();
     }
 
     for (let pitch of chord.pitches) {
         if (pitch.isSounding) {
-            makeSound(pitch.getFrequency())
+            makeSound(pitch.getFrequency({section: knownSection}))
         }
     }
 }

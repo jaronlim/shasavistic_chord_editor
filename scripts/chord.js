@@ -169,6 +169,7 @@ export class Chord {
     constructor(rootMonzo=null) {
         this.rootMonzo = rootMonzo ? [...rootMonzo] : null;
         this.pitches = rootMonzo ? [new Pitch([...rootMonzo])] : [];
+        this.bassMonzo = rootMonzo ? [...rootMonzo] : null;
         /** @type {Array<IntervalBar>} */
         this.bars = [];
         this.uid = newUID();
@@ -349,6 +350,27 @@ export class Chord {
     }
 
     /**
+     * Set the nominal bass pitch (used for arrow - doesn't affect octave displacement)
+     * @param {Array<number} bassMonzo
+     */
+    setBassMonzo(bassMonzo, showArrow=true) {
+        const prevBassPitch = this.bassMonzo ? this.getPitchFromMonzo(this.bassMonzo) : null;
+        if (prevBassPitch) {
+            prevBassPitch.showBassArrow = false;
+        }
+
+        const bassPitch = this.getPitchFromMonzo(bassMonzo);
+        if (bassPitch) {
+            this.bassMonzo = [...bassMonzo];
+            if (showArrow) {
+                bassPitch.showBassArrow = true;
+            }
+        } else {
+            console.warn("Tried to set the bass note to a monzo that doesn't exist!");
+        }
+    }
+
+    /**
      * Create a new Pitch with the given monzo to add to the Chord
      * @param {Array<number>} monzo
      * @returns The created Pitch
@@ -356,6 +378,7 @@ export class Chord {
     addPitch(monzo) {
         let pitch = new Pitch(monzo);
         this.pitches.push(pitch);
+        if (this.pitches.length > 2) this.naiveAutoVoice();
         return pitch;
     }
 
@@ -389,6 +412,11 @@ export class Chord {
             let p = this.pitches[i];
             if (monzosEqual(p.monzo, pitch.monzo)) {
                 this.pitches.splice(i, 1);
+                if (this.pitches.length > 2) {
+                    this.naiveAutoVoice();
+                } else {
+                    for (let p of this.pitches) p.soundingOctaveDisplacement = 0;
+                }
                 return;
             }
         }
@@ -490,6 +518,51 @@ export class Chord {
     getWidth() {
         return settings.chordWidth;
     }
+
+    /**
+     * Automatically create a chord voicing placing the bass note in the lower octave and using
+     * the quarter-octave rule to voice the rest of the notes (ignores surrounding chords)
+     */
+    naiveAutoVoice () {
+        console.log('auto voice');
+        const soundingPitches = this.pitches.filter(pitch => pitch.isSounding && pitch.previewType === 0);
+        if (soundingPitches.length === 0) return;
+
+        const minSoundingPitch = soundingPitches.reduce((minPitch, pitch) =>
+            pitch.getRatio() < minPitch.getRatio() ? pitch : minPitch
+        );
+
+        if (!this.bassMonzo) {
+            this.setBassMonzo(minSoundingPitch.monzo);
+        }
+
+        const bassPitch = this.bassMonzo
+            ? soundingPitches.find(pitch => monzosEqual(pitch.monzo, this.bassMonzo)) ?? minSoundingPitch
+            : minSoundingPitch;
+
+        const octavePosition = pitch => Math.log2(pitch.getRatio());
+        const minGap = 1 / 100;
+
+        bassPitch.soundingOctaveDisplacement = -1 - Math.floor(octavePosition(bassPitch));
+
+        const upperPitches = soundingPitches
+            .filter(pitch => pitch !== bassPitch)
+            .sort((pitchA, pitchB) => {
+                const positionA = octavePosition(pitchA);
+                const positionB = octavePosition(pitchB);
+                return (positionA - Math.floor(positionA)) - (positionB - Math.floor(positionB));
+            });
+
+        let previousPosition = octavePosition(bassPitch) + bassPitch.soundingOctaveDisplacement;
+
+        for (const pitch of upperPitches) {
+            const position = octavePosition(pitch);
+            const fraction = position - Math.floor(position);
+            const octave = Math.max(0, Math.ceil(previousPosition + minGap - fraction));
+            pitch.soundingOctaveDisplacement = octave - Math.floor(position);
+            previousPosition = fraction + octave;
+        }
+    }
 }
 
 export class Pitch {
@@ -504,6 +577,7 @@ export class Pitch {
         this.isDashed = false;
         this.isLowOpacity = false;
         this.isSounding = true;
+        this.showBassArrow = false;
 
         this.previewType = 0; // 0=none; 1=preview_add; -1=preview_del
         this.showEditingOptions = false;
@@ -545,11 +619,11 @@ export class Pitch {
         return monzoToRatio(this.monzo);
     }
 
-    getFrequency(knownParents={section:undefined}) {
+    getFrequency(knownParents={section:undefined}, includeOctaveDisplacement=false) {
         const parentSection = knownParents.section ? knownParents.section : this.getParents().section;
 
         let referenceFreq = parentSection.keyArea.referenceFreq;
-        return monzoToFreq(this.monzo, referenceFreq);
+        return monzoToFreq(addMonzos(this.monzo, [includeOctaveDisplacement ? this.soundingOctaveDisplacement : 0]), referenceFreq);
     }
 }
 

@@ -22,7 +22,7 @@ export function soundChord(chord, stopCurrent=true, knownSection=undefined) {
 
     for (let pitch of chord.pitches) {
         if (pitch.isSounding) {
-            makeSound(pitch.getFrequency({section: knownSection}))
+            makeSound(pitch.getFrequency({section: knownSection}, true))
         }
     }
 }

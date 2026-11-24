@@ -49,6 +49,7 @@ function arrayField(group, path, labels, type, values, options = {}) {
 export const settingFields = [
     field('General', 'octaveScale', 'Octave scale', 'number', 120, { min: 20, max: 400, step: 1, effect: 'redraw' }),
     field('General', 'chordsBgColor', 'Chord background', 'color', '#676681', { effect: 'redraw' }),
+    field('General', 'autoVoiceChords', 'Auto-voice chords', 'boolean', true, { effect: 'none' }),
 
     ...arrayField('Colors', 'axisColors', DIMENSION_LABELS, 'color', AXIS_COLORS, { effect: 'defs' }),
 
@@ -91,7 +92,10 @@ export const settingFields = [
     field('Viewport', 'horizPadding', 'Horizontal padding', 'number', 0, { min: 0, max: 100, step: 1, effect: 'refit' }),
 ];
 
-export const projectSettingFields = axisFields();
+export const projectSettingFields = [
+    ...axisFields(),
+    field('Chord voicing', 'autoVoiceChords', 'Auto-voice chords', 'boolean', true, { scope: 'project', effect: 'none' }),
+];
 
 const fieldsByPath = new Map(settingFields.map((descriptor) => [descriptor.path, descriptor]));
 const projectFieldsByPath = new Map(projectSettingFields.map((descriptor) => [descriptor.path, descriptor]));

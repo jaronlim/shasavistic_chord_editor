@@ -141,18 +141,18 @@ body {
     padding-top: 4px;
 }
 
-#settings-table {
+.settings-table {
     width: 100%;
     border-collapse: collapse;
 }
 
-#settings-table td {
+.settings-table td {
     padding: 4px 8px;
     color: #2b2b33;
 }
 
-#settings-table input[type="number"],
-#settings-table input[type="text"] {
+.settings-table input[type="number"],
+.settings-table input[type="text"] {
     width: 70px;
 }
 

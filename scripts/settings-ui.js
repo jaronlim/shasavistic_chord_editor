@@ -2,7 +2,7 @@ import { buildAxesGrid } from './axes-settings-ui.js';
 import { recomputeFinalSectionRightBuffer } from './control.js';
 import { build1dAscentSymbol } from './defs.js';
 import { refitSvgContent, reloadViewport } from './renderer.js';
-import { getSettingValue, resetProjectSettings, resetSettings, saveSettings, setSettingValue, settingFields } from './settings.js';
+import { getSettingValue, projectSettingFields, resetProjectSettings, resetSettings, saveSettings, setSettingValue, settingFields } from './settings.js';
 
 const controllers = {
     number: {
@@ -136,6 +136,25 @@ function buildGroupHeader(group) {
     return row;
 }
 
+function buildSettingsTable(fields, id) {
+    const table = document.createElement('table');
+    table.id = id;
+    table.className = 'settings-table';
+
+    const groups = new Map();
+    for (const descriptor of fields) {
+        let tbody = groups.get(descriptor.group);
+        if (!tbody) {
+            tbody = document.createElement('tbody');
+            tbody.appendChild(buildGroupHeader(descriptor.group));
+            groups.set(descriptor.group, tbody);
+            table.appendChild(tbody);
+        }
+        buildFieldRow(descriptor, tbody);
+    }
+    return table;
+}
+
 export function createSettingInput(descriptor) {
     const input = controllers[descriptor.type].create(descriptor);
     input.id = `setting-${descriptor.path.replace(/\./g, '-')}`;
@@ -240,23 +259,15 @@ function buildTabs(onSelect) {
 
 export function initializeSettingsUi() {
     const popover = document.getElementById('settings-popover');
-    const table = document.createElement('table');
-    table.id = 'settings-table';
 
-    const groups = new Map();
-    for (const descriptor of settingFields) {
-        let tbody = groups.get(descriptor.group);
-        if (!tbody) {
-            tbody = document.createElement('tbody');
-            tbody.appendChild(buildGroupHeader(descriptor.group));
-            groups.set(descriptor.group, tbody);
-            table.appendChild(tbody);
-        }
-        buildFieldRow(descriptor, tbody);
-    }
-
-    const globalPanel = buildSettingsPanel('settings-global-panel', 'settings-global-tab', table);
-    const projectPanel = buildSettingsPanel('settings-project-panel', 'settings-project-tab', buildAxesGrid(createSettingInput));
+    const globalPanel = buildSettingsPanel('settings-global-panel', 'settings-global-tab',
+        buildSettingsTable(settingFields, 'settings-table'));
+    const projectContent = document.createElement('div');
+    projectContent.append(
+        buildAxesGrid(createSettingInput),
+        buildSettingsTable(projectSettingFields.filter(descriptor => !descriptor.path.startsWith('axes.')), 'project-settings-table')
+    );
+    const projectPanel = buildSettingsPanel('settings-project-panel', 'settings-project-tab', projectContent);
 
     let activeSection = 'global';
     const resetButton = buildResetButton(() => activeSection);

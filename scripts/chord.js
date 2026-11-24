@@ -378,7 +378,7 @@ export class Chord {
     addPitch(monzo) {
         let pitch = new Pitch(monzo);
         this.pitches.push(pitch);
-        if (this.pitches.length > 2) this.naiveAutoVoice();
+        if (settings.autoVoiceChords && this.pitches.length > 2) this.naiveAutoVoice();
         return pitch;
     }
 
@@ -412,10 +412,12 @@ export class Chord {
             let p = this.pitches[i];
             if (monzosEqual(p.monzo, pitch.monzo)) {
                 this.pitches.splice(i, 1);
-                if (this.pitches.length > 2) {
-                    this.naiveAutoVoice();
-                } else {
-                    for (let p of this.pitches) p.soundingOctaveDisplacement = 0;
+                if (settings.autoVoiceChords) {
+                    if (this.pitches.length > 2) {
+                        this.naiveAutoVoice();
+                    } else {
+                        for (let p of this.pitches) p.soundingOctaveDisplacement = 0;
+                    }
                 }
                 return;
             }
@@ -524,6 +526,7 @@ export class Chord {
      * the quarter-octave rule to voice the rest of the notes (ignores surrounding chords)
      */
     naiveAutoVoice () {
+        if (!projectSettings.autoVoiceChords) return;
         console.log('auto voice');
         const soundingPitches = this.pitches.filter(pitch => pitch.isSounding && pitch.previewType === 0);
         if (soundingPitches.length === 0) return;

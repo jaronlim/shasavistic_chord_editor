@@ -124,6 +124,7 @@ function inputEditPitch(info) {
 }
 
 export function handleKeyPress(key) {
+    refreshHoverInfo();
     const hotkeys = settings.hotkeys;
     
     for (let i = 0; i < hotkeys.selectDimension.length; i++) {
@@ -280,6 +281,13 @@ function getInfoAtPosition(svgX, svgY) {
     info.nearestRulerLine = info.section.keyArea.closestMonzoFromRatio(positionRatio);
 
     return info;
+}
+
+/**
+ * Refresh the hoverInfo using the previously stored position
+ */
+function refreshHoverInfo() {
+    hoverInfo = getInfoAtPosition(hoverInfo.x, hoverInfo.y);
 }
 
 /**

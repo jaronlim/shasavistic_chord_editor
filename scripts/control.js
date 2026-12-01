@@ -416,7 +416,8 @@ export function recomputeFinalSectionRightBuffer() {
 export function resetProject(warn = true) {
     if (warn) if (!confirm('Clear the existing project?')) return;
     let project = new Project(undefined, undefined, takeLegacyProjectSettings());
-    project.addSection(new Section(new KeyArea(261.63, [2], [4])));
+    let colorDimension = parseInt(prompt("Choose a dimension for the background ruler\n(valid values: 3, 4, 5, 6, 7)", "3"));
+    project.addSection(new Section(new KeyArea(261.63, [2], [colorDimension])));
     build1dAscentSymbol();
     recomputeFinalSectionRightBuffer();
     reloadViewport();
